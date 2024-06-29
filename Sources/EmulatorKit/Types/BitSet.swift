@@ -1,0 +1,317 @@
+//
+//  BitSet.swift
+//  EmulatorKit
+//
+//  Created by Matt Cox on 08/06/2024.
+//  Copyright © 2024 Matt Cox. All rights reserved.
+//
+
+import Foundation
+import Pack
+
+/// A type that allows easy manipulation and access of bits in a generic
+/// type.
+///
+public struct BitSet<T: FixedWidthInteger & ExpressibleByIntegerLiteral> {
+/// The wrapped type whose bits will be manipulated.
+///
+	public var value: T
+	
+/// Initialize the bit set with the specified underying type.
+///
+/// - Parameters:
+///   - value: The wrapped type whose bits will be manipulated.
+///
+	public init(_ value: T) {
+		self.value = value
+	}
+	
+/// Get and set individual bits specified by index.
+///
+/// For example, the individual bits in an 8 bit value can be manipulated.
+/// ```swift
+/// print(BitSet<UInt8>(0b00000010)[0])  // "False"
+/// print(BitSet<UInt8>(0b00000010)[1])  // "True"
+///
+/// var bits = BitSet<UInt8>(0b00000010)
+/// bits[2] = true
+/// print(bits)  // "0b00000110"
+/// ```
+///
+/// - Parameters:
+///   - index: The index of the bit to access.
+///
+	public subscript(index: Int) -> Bool {
+		get {
+			precondition(index >= 0 && index < T.bitWidth, "Specified bit is out of bounds")
+			return self.contains(BitSet(1 << index))
+		}
+		set(newValue) {
+			precondition(index >= 0 && index < T.bitWidth, "Specified bit is out of bounds")
+			if newValue {
+				self.insert(BitSet(1 << index))
+			}
+			else {
+				self.remove(BitSet(1 << index))
+			}
+		}
+	}
+}
+
+extension BitSet: Decodable where T: Decodable {
+	public init(from decoder: Decoder) throws {
+		self.value = try decoder.singleValueContainer().decode(T.self)
+	}
+}
+
+extension BitSet: Encodable where T: Encodable {
+	public func encode(to encoder: Encoder) throws {
+		var container = encoder.singleValueContainer()
+		try container.encode(self.value)
+	}
+}
+
+extension BitSet: Equatable {
+	public static func == (lhs: Self, rhs: Self) -> Bool {
+		lhs.value == rhs.value
+	}
+}
+
+extension BitSet: ExpressibleByIntegerLiteral {
+	public typealias IntegerLiteralType = T.IntegerLiteralType
+	
+	public init(integerLiteral value: T.IntegerLiteralType) {
+		self.value = T(integerLiteral: value)
+	}
+}
+
+extension BitSet: FixedWidthInteger {
+	public typealias Magnitude = T.Magnitude
+	public typealias Words = T.Words
+	
+	public static var max: BitSet<T> {
+		BitSet(T.max)
+	}
+	
+	public static var min: BitSet<T> {
+		BitSet(T.min)
+	}
+	
+	public func addingReportingOverflow(_ rhs: BitSet<T>) -> (partialValue: BitSet<T>, overflow: Bool) {
+		let result = self.value.addingReportingOverflow(rhs.value)
+		return (partialValue: BitSet(result.partialValue), overflow: result.overflow)
+	}
+	
+	public func subtractingReportingOverflow(_ rhs: BitSet<T>) -> (partialValue: BitSet<T>, overflow: Bool) {
+		let result = self.value.subtractingReportingOverflow(rhs.value)
+		return (partialValue: BitSet(result.partialValue), overflow: result.overflow)
+	}
+	
+	public func multipliedReportingOverflow(by rhs: BitSet<T>) -> (partialValue: BitSet<T>, overflow: Bool) {
+		let result = self.value.multipliedReportingOverflow(by: rhs.value)
+		return (partialValue: BitSet(result.partialValue), overflow: result.overflow)
+	}
+	
+	public func dividedReportingOverflow(by rhs: BitSet<T>) -> (partialValue: BitSet<T>, overflow: Bool) {
+		let result = self.value.dividedReportingOverflow(by: rhs.value)
+		return (partialValue: BitSet(result.partialValue), overflow: result.overflow)
+	}
+	
+	public func remainderReportingOverflow(dividingBy rhs: BitSet<T>) -> (partialValue: BitSet<T>, overflow: Bool) {
+		let result = self.value.remainderReportingOverflow(dividingBy: rhs.value)
+		return (partialValue: BitSet(result.partialValue), overflow: result.overflow)
+	}
+	
+	public var nonzeroBitCount: Int {
+		self.value.nonzeroBitCount
+	}
+	
+	public var leadingZeroBitCount: Int {
+		self.value.leadingZeroBitCount
+	}
+	
+	public var byteSwapped: BitSet<T> {
+		BitSet(self.value.byteSwapped)
+	}
+	
+	public static func + (lhs: BitSet<T>, rhs: BitSet<T>) -> BitSet<T> {
+		BitSet(lhs.value + rhs.value)
+	}
+	
+	public static var bitWidth: Int {
+		T.bitWidth
+	}
+	
+	public func dividingFullWidth(_ dividend: (high: BitSet<T>, low: T.Magnitude)) -> (quotient: BitSet<T>, remainder: BitSet<T>) {
+		let result = self.value.dividingFullWidth((high: dividend.high.value, low: dividend.low))
+		return (quotient: BitSet(result.quotient), remainder: BitSet(result.remainder))
+	}
+	
+	public static var isSigned: Bool {
+		T.isSigned
+	}
+	
+	public var words: T.Words {
+		self.value.words
+	}
+	
+	public var trailingZeroBitCount: Int {
+		self.value.trailingZeroBitCount
+	}
+	
+	public static func / (lhs: BitSet<T>, rhs: BitSet<T>) -> BitSet<T> {
+		BitSet(lhs.value / rhs.value)
+	}
+	
+	public static func % (lhs: BitSet<T>, rhs: BitSet<T>) -> BitSet<T> {
+		BitSet(lhs.value % rhs.value)
+	}
+	
+	public static func %= (lhs: inout BitSet<T>, rhs: BitSet<T>) {
+		lhs.value %= rhs.value
+	}
+	
+	public static func * (lhs: BitSet<T>, rhs: BitSet<T>) -> BitSet<T> {
+		BitSet(lhs.value * rhs.value)
+	}
+	
+	public static func &= (lhs: inout BitSet<T>, rhs: BitSet<T>) {
+		lhs.value &= rhs.value
+	}
+	
+	public static func |= (lhs: inout BitSet<T>, rhs: BitSet<T>) {
+		lhs.value |= rhs.value
+	}
+	
+	public static func ^= (lhs: inout BitSet<T>, rhs: BitSet<T>) {
+		lhs.value ^= rhs.value
+	}
+	
+	public static func >> <RHS>(lhs: BitSet<T>, rhs: RHS) -> BitSet<T> where RHS : BinaryInteger {
+		BitSet(lhs.value >> rhs)
+	}
+	
+	public static func << <RHS>(lhs: BitSet<T>, rhs: RHS) -> BitSet<T> where RHS : BinaryInteger {
+		BitSet(lhs.value << rhs)
+	}
+	
+	public var magnitude: T.Magnitude {
+		self.value.magnitude
+	}
+	
+	public static func - (lhs: BitSet<T>, rhs: BitSet<T>) -> BitSet<T> {
+		BitSet(lhs.value - rhs.value)
+	}
+	
+	public init<Value>(_truncatingBits source: Value) where Value : BinaryInteger {
+		self.value = T(source)
+	}
+	
+	public init<Value>(_ source: Value) where Value : BinaryInteger {
+		self.value = T(source)
+	}
+	
+	public init?<Value>(exactly source: Value) where Value : BinaryInteger {
+		guard let value = T(exactly: source) else {
+			return nil
+		}
+		
+		self.value = value
+	}
+	
+	public static func *= (lhs: inout BitSet<T>, rhs: BitSet<T>) {
+		lhs.value *= rhs.value
+	}
+	
+	public static func /= (lhs: inout BitSet<T>, rhs: BitSet<T>) {
+		lhs.value /= rhs.value
+	}
+}
+
+extension BitSet: Packable where T: Packable {
+	public func pack(to packer: inout Pack.Packer) throws {
+		try packer.pack(self.value)
+	}
+}
+
+extension BitSet: RawRepresentable {
+	public var rawValue: T {
+		get {
+			value
+		}
+		set {
+			value = newValue
+		}
+	}
+	
+	public init(rawValue: T) {
+		self.value = rawValue
+	}
+}
+
+extension BitSet: Sendable where T: Sendable {
+	
+}
+
+extension BitSet: SetAlgebra {
+	public func contains(_ member: BitSet<T>) -> Bool {
+		(self.value & member.value) != 0
+	}
+	
+	public func union(_ other: BitSet<T>) -> BitSet<T> {
+		BitSet(self.value | other.value)
+	}
+	
+	public func intersection(_ other: BitSet<T>) -> BitSet<T> {
+		BitSet(self.value & other.value)
+	}
+	
+	public func symmetricDifference(_ other: BitSet<T>) -> BitSet<T> {
+		BitSet(self.value ^ other.value)
+	}
+	
+	@discardableResult
+	public mutating func insert(_ newMember: BitSet<T>) -> (inserted: Bool, memberAfterInsert: BitSet<T>) {
+		let insert = (self.value & newMember.value) == 0
+		if insert {
+			self.value |= newMember.value
+		}
+		return (inserted: insert, memberAfterInsert: newMember)
+	}
+	
+	@discardableResult
+	public mutating func remove(_ member: BitSet<T>) -> BitSet<T>? {
+		let matching = self.value & member.value
+		if matching == .zero {
+			return nil
+		}
+		
+		self.value &= ~matching
+		
+		return BitSet(matching)
+	}
+	
+	public mutating func update(with newMember: BitSet<T>) -> BitSet<T>? {
+		let matching = self.value & newMember.value
+		self |= newMember
+		return matching != .zero ? BitSet(matching) : nil
+	}
+	
+	public mutating func formUnion(_ other: BitSet<T>) {
+		self.value |= other.value
+	}
+	
+	public mutating func formIntersection(_ other: BitSet<T>) {
+		self.value &= other.value
+	}
+	
+	public mutating func formSymmetricDifference(_ other: BitSet<T>) {
+		self.value ^= other.value
+	}
+}
+
+extension BitSet: Unpackable where T: Unpackable {
+	public init(from unpacker: inout Pack.Unpacker) throws {
+		self.value = try unpacker.unpack(T.self)
+	}
+}
