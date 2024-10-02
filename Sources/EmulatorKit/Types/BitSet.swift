@@ -58,6 +58,22 @@ public struct BitSet<T: FixedWidthInteger & ExpressibleByIntegerLiteral> {
 	}
 }
 
+extension BitSet {
+/// Checks if the BitSet has parity.
+///
+/// Parity would indicate an even number of set bits.
+///
+	public var hasParity: Bool {
+		var parity: T = 0
+		for i in 0..<T.bitWidth {
+			if self[i] {
+				parity += 1
+			}
+		}
+		return parity % 2 == 0
+	}
+}
+
 extension BitSet: Decodable where T: Decodable {
 	public init(from decoder: Decoder) throws {
 		self.value = try decoder.singleValueContainer().decode(T.self)
