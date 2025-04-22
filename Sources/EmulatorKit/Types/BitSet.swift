@@ -154,6 +154,10 @@ extension BitSet: FixedWidthInteger {
 		BitSet(lhs.value + rhs.value)
 	}
 	
+	public static func &+ (lhs: BitSet<T>, rhs: BitSet<T>) -> BitSet<T> {
+		BitSet(lhs.value &+ rhs.value)
+	}
+	
 	public static var bitWidth: Int {
 		T.bitWidth
 	}
@@ -191,6 +195,10 @@ extension BitSet: FixedWidthInteger {
 		BitSet(lhs.value * rhs.value)
 	}
 	
+	public static func &* (lhs: BitSet<T>, rhs: BitSet<T>) -> BitSet<T> {
+		BitSet(lhs.value &* rhs.value)
+	}
+	
 	public static func &= (lhs: inout BitSet<T>, rhs: BitSet<T>) {
 		lhs.value &= rhs.value
 	}
@@ -207,8 +215,16 @@ extension BitSet: FixedWidthInteger {
 		BitSet(lhs.value >> rhs)
 	}
 	
+	public static func &>> <RHS>(lhs: BitSet<T>, rhs: RHS) -> BitSet<T> where RHS : BinaryInteger {
+		BitSet(lhs.value &>> rhs)
+	}
+	
 	public static func << <RHS>(lhs: BitSet<T>, rhs: RHS) -> BitSet<T> where RHS : BinaryInteger {
 		BitSet(lhs.value << rhs)
+	}
+	
+	public static func &<< <RHS>(lhs: BitSet<T>, rhs: RHS) -> BitSet<T> where RHS : BinaryInteger {
+		BitSet(lhs.value &<< rhs)
 	}
 	
 	public var magnitude: T.Magnitude {
@@ -217,6 +233,10 @@ extension BitSet: FixedWidthInteger {
 	
 	public static func - (lhs: BitSet<T>, rhs: BitSet<T>) -> BitSet<T> {
 		BitSet(lhs.value - rhs.value)
+	}
+	
+	public static func &- (lhs: BitSet<T>, rhs: BitSet<T>) -> BitSet<T> {
+		BitSet(lhs.value &- rhs.value)
 	}
 	
 	public init<Value>(_truncatingBits source: Value) where Value : BinaryInteger {
