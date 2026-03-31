@@ -14,6 +14,7 @@ public struct DataMemoryBus<T: BinaryInteger> {
 /// The underlying memory for the memory bus.
 ///
 	private var data: Data
+	private let size: Int
 	
 /// Initialize a memory bus of the specified size.
 ///
@@ -21,22 +22,28 @@ public struct DataMemoryBus<T: BinaryInteger> {
 ///   - size: The size of the memory to allocate.
 ///
 	public init(size: Int) {
-		data = Data(repeating: 0, count: size)
+		let normalisedSize = max(0, size)
+		self.size = normalisedSize
+		self.data = Data(repeating: 0, count: normalisedSize)
 	}
 }
 
 extension DataMemoryBus: MemoryBus {
 	public func read(_ address: T) -> UInt8 {
-		data[Int(address)]
+		let index = Int(address)
+		precondition(index >= 0 && index < data.count, "Out of bounds memory read")
+		return data[index]
 	}
 	
 	public mutating func write(_ address: T, _ value: UInt8) {
-		data[Int(address)] = value
+		let index = Int(address)
+		precondition(index >= 0 && index < data.count, "Out of bounds memory write")
+		data[index] = value
 	}
 }
 
 extension DataMemoryBus: Resettable {
 	public mutating func reset() {
-		data.removeAll(keepingCapacity: true)
+		data = Data(repeating: 0, count: size)
 	}
 }
