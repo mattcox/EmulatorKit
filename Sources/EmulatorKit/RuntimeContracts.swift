@@ -40,6 +40,10 @@ extension MachineStepResult: Sendable {
 
 }
 
+extension MachineStepResult: Codable {
+
+}
+
 /// A machine that can be advanced using deterministic cycle budgets.
 public protocol ClockedMachine {
 	/// Steps the machine until it consumes some or all of the provided cycle budget.
@@ -81,6 +85,10 @@ extension FrameBuffer: Sendable {
 
 }
 
+extension FrameBuffer: Codable where Pixel: Codable {
+
+}
+
 /// A raw audio buffer produced by an emulated machine.
 public struct AudioBuffer<Sample: Sendable> {
 	/// The sample rate of the audio data.
@@ -108,6 +116,10 @@ extension AudioBuffer: Equatable where Sample: Equatable {
 }
 
 extension AudioBuffer: Sendable {
+
+}
+
+extension AudioBuffer: Codable where Sample: Codable {
 
 }
 
