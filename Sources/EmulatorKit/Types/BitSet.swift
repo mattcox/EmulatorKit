@@ -12,6 +12,7 @@ import Pack
 /// A type that allows easy manipulation and access of bits in a generic
 /// type.
 ///
+@frozen
 public struct BitSet<T: FixedWidthInteger & ExpressibleByIntegerLiteral> {
 /// The wrapped type whose bits will be manipulated.
 ///
@@ -22,6 +23,7 @@ public struct BitSet<T: FixedWidthInteger & ExpressibleByIntegerLiteral> {
 /// - Parameters:
 ///   - value: The wrapped type whose bits will be manipulated.
 ///
+	@inlinable
 	public init(_ value: T) {
 		self.value = value
 	}
@@ -41,19 +43,16 @@ public struct BitSet<T: FixedWidthInteger & ExpressibleByIntegerLiteral> {
 /// - Parameters:
 ///   - index: The index of the bit to access.
 ///
+	@inlinable
 	public subscript(index: Int) -> Bool {
 		get {
 			precondition(index >= 0 && index < T.bitWidth, "Specified bit is out of bounds")
-			return self.contains(BitSet(1 << index))
+			return (value >> index) & 1 != 0
 		}
 		set(newValue) {
 			precondition(index >= 0 && index < T.bitWidth, "Specified bit is out of bounds")
-			if newValue {
-				self.insert(BitSet(1 << index))
-			}
-			else {
-				self.remove(BitSet(1 << index))
-			}
+			let mask: T = 1 << index
+			value = newValue ? (value | mask) : (value & ~mask)
 		}
 	}
 }
@@ -63,24 +62,21 @@ extension BitSet {
 ///
 /// Parity would indicate an even number of set bits.
 ///
+	@inlinable
 	public var hasParity: Bool {
-		var parity: T = 0
-		for i in 0..<T.bitWidth {
-			if self[i] {
-				parity += 1
-			}
-		}
-		return parity % 2 == 0
+		value.nonzeroBitCount % 2 == 0
 	}
 }
 
 extension BitSet: Decodable where T: Decodable {
+	@inlinable
 	public init(from decoder: Decoder) throws {
 		self.value = try decoder.singleValueContainer().decode(T.self)
 	}
 }
 
 extension BitSet: Encodable where T: Encodable {
+	@inlinable
 	public func encode(to encoder: Encoder) throws {
 		var container = encoder.singleValueContainer()
 		try container.encode(self.value)
@@ -88,6 +84,7 @@ extension BitSet: Encodable where T: Encodable {
 }
 
 extension BitSet: Equatable {
+	@inlinable
 	public static func == (lhs: Self, rhs: Self) -> Bool {
 		lhs.value == rhs.value
 	}
@@ -96,6 +93,7 @@ extension BitSet: Equatable {
 extension BitSet: ExpressibleByIntegerLiteral {
 	public typealias IntegerLiteralType = T.IntegerLiteralType
 	
+	@inlinable
 	public init(integerLiteral value: T.IntegerLiteralType) {
 		self.value = T(integerLiteral: value)
 	}
@@ -105,148 +103,183 @@ extension BitSet: FixedWidthInteger {
 	public typealias Magnitude = T.Magnitude
 	public typealias Words = T.Words
 	
+	@inlinable
 	public static var max: BitSet<T> {
 		BitSet(T.max)
 	}
 	
+	@inlinable
 	public static var min: BitSet<T> {
 		BitSet(T.min)
 	}
 	
+	@inlinable
 	public func addingReportingOverflow(_ rhs: BitSet<T>) -> (partialValue: BitSet<T>, overflow: Bool) {
 		let result = self.value.addingReportingOverflow(rhs.value)
 		return (partialValue: BitSet(result.partialValue), overflow: result.overflow)
 	}
 	
+	@inlinable
 	public func subtractingReportingOverflow(_ rhs: BitSet<T>) -> (partialValue: BitSet<T>, overflow: Bool) {
 		let result = self.value.subtractingReportingOverflow(rhs.value)
 		return (partialValue: BitSet(result.partialValue), overflow: result.overflow)
 	}
 	
+	@inlinable
 	public func multipliedReportingOverflow(by rhs: BitSet<T>) -> (partialValue: BitSet<T>, overflow: Bool) {
 		let result = self.value.multipliedReportingOverflow(by: rhs.value)
 		return (partialValue: BitSet(result.partialValue), overflow: result.overflow)
 	}
 	
+	@inlinable
 	public func dividedReportingOverflow(by rhs: BitSet<T>) -> (partialValue: BitSet<T>, overflow: Bool) {
 		let result = self.value.dividedReportingOverflow(by: rhs.value)
 		return (partialValue: BitSet(result.partialValue), overflow: result.overflow)
 	}
 	
+	@inlinable
 	public func remainderReportingOverflow(dividingBy rhs: BitSet<T>) -> (partialValue: BitSet<T>, overflow: Bool) {
 		let result = self.value.remainderReportingOverflow(dividingBy: rhs.value)
 		return (partialValue: BitSet(result.partialValue), overflow: result.overflow)
 	}
 	
+	@inlinable
 	public var nonzeroBitCount: Int {
 		self.value.nonzeroBitCount
 	}
 	
+	@inlinable
 	public var leadingZeroBitCount: Int {
 		self.value.leadingZeroBitCount
 	}
 	
+	@inlinable
 	public var byteSwapped: BitSet<T> {
 		BitSet(self.value.byteSwapped)
 	}
 	
+	@inlinable
 	public static func + (lhs: BitSet<T>, rhs: BitSet<T>) -> BitSet<T> {
 		BitSet(lhs.value + rhs.value)
 	}
 	
+	@inlinable
 	public static func &+ (lhs: BitSet<T>, rhs: BitSet<T>) -> BitSet<T> {
 		BitSet(lhs.value &+ rhs.value)
 	}
 	
+	@inlinable
 	public static var bitWidth: Int {
 		T.bitWidth
 	}
 	
+	@inlinable
 	public func dividingFullWidth(_ dividend: (high: BitSet<T>, low: T.Magnitude)) -> (quotient: BitSet<T>, remainder: BitSet<T>) {
 		let result = self.value.dividingFullWidth((high: dividend.high.value, low: dividend.low))
 		return (quotient: BitSet(result.quotient), remainder: BitSet(result.remainder))
 	}
 	
+	@inlinable
 	public static var isSigned: Bool {
 		T.isSigned
 	}
 	
+	@inlinable
 	public var words: T.Words {
 		self.value.words
 	}
 	
+	@inlinable
 	public var trailingZeroBitCount: Int {
 		self.value.trailingZeroBitCount
 	}
 	
+	@inlinable
 	public static func / (lhs: BitSet<T>, rhs: BitSet<T>) -> BitSet<T> {
 		BitSet(lhs.value / rhs.value)
 	}
 	
+	@inlinable
 	public static func % (lhs: BitSet<T>, rhs: BitSet<T>) -> BitSet<T> {
 		BitSet(lhs.value % rhs.value)
 	}
 	
+	@inlinable
 	public static func %= (lhs: inout BitSet<T>, rhs: BitSet<T>) {
 		lhs.value %= rhs.value
 	}
 	
+	@inlinable
 	public static func * (lhs: BitSet<T>, rhs: BitSet<T>) -> BitSet<T> {
 		BitSet(lhs.value * rhs.value)
 	}
 	
+	@inlinable
 	public static func &* (lhs: BitSet<T>, rhs: BitSet<T>) -> BitSet<T> {
 		BitSet(lhs.value &* rhs.value)
 	}
 	
+	@inlinable
 	public static func &= (lhs: inout BitSet<T>, rhs: BitSet<T>) {
 		lhs.value &= rhs.value
 	}
 	
+	@inlinable
 	public static func |= (lhs: inout BitSet<T>, rhs: BitSet<T>) {
 		lhs.value |= rhs.value
 	}
 	
+	@inlinable
 	public static func ^= (lhs: inout BitSet<T>, rhs: BitSet<T>) {
 		lhs.value ^= rhs.value
 	}
 	
+	@inlinable
 	public static func >> <RHS>(lhs: BitSet<T>, rhs: RHS) -> BitSet<T> where RHS : BinaryInteger {
 		BitSet(lhs.value >> rhs)
 	}
 	
+	@inlinable
 	public static func &>> <RHS>(lhs: BitSet<T>, rhs: RHS) -> BitSet<T> where RHS : BinaryInteger {
 		BitSet(lhs.value &>> rhs)
 	}
 	
+	@inlinable
 	public static func << <RHS>(lhs: BitSet<T>, rhs: RHS) -> BitSet<T> where RHS : BinaryInteger {
 		BitSet(lhs.value << rhs)
 	}
 	
+	@inlinable
 	public static func &<< <RHS>(lhs: BitSet<T>, rhs: RHS) -> BitSet<T> where RHS : BinaryInteger {
 		BitSet(lhs.value &<< rhs)
 	}
 	
+	@inlinable
 	public var magnitude: T.Magnitude {
 		self.value.magnitude
 	}
 	
+	@inlinable
 	public static func - (lhs: BitSet<T>, rhs: BitSet<T>) -> BitSet<T> {
 		BitSet(lhs.value - rhs.value)
 	}
 	
+	@inlinable
 	public static func &- (lhs: BitSet<T>, rhs: BitSet<T>) -> BitSet<T> {
 		BitSet(lhs.value &- rhs.value)
 	}
 	
+	@inlinable
 	public init<Value>(_truncatingBits source: Value) where Value : BinaryInteger {
 		self.value = T(source)
 	}
 	
+	@inlinable
 	public init<Value>(_ source: Value) where Value : BinaryInteger {
 		self.value = T(source)
 	}
 	
+	@inlinable
 	public init?<Value>(exactly source: Value) where Value : BinaryInteger {
 		guard let value = T(exactly: source) else {
 			return nil
@@ -255,22 +288,26 @@ extension BitSet: FixedWidthInteger {
 		self.value = value
 	}
 	
+	@inlinable
 	public static func *= (lhs: inout BitSet<T>, rhs: BitSet<T>) {
 		lhs.value *= rhs.value
 	}
 	
+	@inlinable
 	public static func /= (lhs: inout BitSet<T>, rhs: BitSet<T>) {
 		lhs.value /= rhs.value
 	}
 }
 
 extension BitSet: Packable where T: Packable {
+	@inlinable
 	public func pack(to packer: inout Pack.Packer) throws {
 		try packer.pack(self.value)
 	}
 }
 
 extension BitSet: RawRepresentable {
+	@inlinable
 	public var rawValue: T {
 		get {
 			value
@@ -280,6 +317,7 @@ extension BitSet: RawRepresentable {
 		}
 	}
 	
+	@inlinable
 	public init(rawValue: T) {
 		self.value = rawValue
 	}
@@ -290,23 +328,28 @@ extension BitSet: Sendable where T: Sendable {
 }
 
 extension BitSet: SetAlgebra {
+	@inlinable
 	public func contains(_ member: BitSet<T>) -> Bool {
 		(self.value & member.value) != 0
 	}
 	
+	@inlinable
 	public func union(_ other: BitSet<T>) -> BitSet<T> {
 		BitSet(self.value | other.value)
 	}
 	
+	@inlinable
 	public func intersection(_ other: BitSet<T>) -> BitSet<T> {
 		BitSet(self.value & other.value)
 	}
 	
+	@inlinable
 	public func symmetricDifference(_ other: BitSet<T>) -> BitSet<T> {
 		BitSet(self.value ^ other.value)
 	}
 	
 	@discardableResult
+	@inlinable
 	public mutating func insert(_ newMember: BitSet<T>) -> (inserted: Bool, memberAfterInsert: BitSet<T>) {
 		let insert = (self.value & newMember.value) == 0
 		if insert {
@@ -316,6 +359,7 @@ extension BitSet: SetAlgebra {
 	}
 	
 	@discardableResult
+	@inlinable
 	public mutating func remove(_ member: BitSet<T>) -> BitSet<T>? {
 		let matching = self.value & member.value
 		if matching == .zero {
@@ -327,26 +371,31 @@ extension BitSet: SetAlgebra {
 		return BitSet(matching)
 	}
 	
+	@inlinable
 	public mutating func update(with newMember: BitSet<T>) -> BitSet<T>? {
 		let matching = self.value & newMember.value
 		self |= newMember
 		return matching != .zero ? BitSet(matching) : nil
 	}
 	
+	@inlinable
 	public mutating func formUnion(_ other: BitSet<T>) {
 		self.value |= other.value
 	}
 	
+	@inlinable
 	public mutating func formIntersection(_ other: BitSet<T>) {
 		self.value &= other.value
 	}
 	
+	@inlinable
 	public mutating func formSymmetricDifference(_ other: BitSet<T>) {
 		self.value ^= other.value
 	}
 }
 
 extension BitSet: Unpackable where T: Unpackable {
+	@inlinable
 	public init(from unpacker: inout Pack.Unpacker) throws {
 		self.value = try unpacker.unpack(T.self)
 	}
