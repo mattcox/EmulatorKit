@@ -39,7 +39,7 @@ let package = Package(
 			]
 		),
 		// Helpers for scripted, deterministic test and benchmark runs of any
-		// machine. Desktop only: never linked into firmware or the apps.
+		// machine. Desktop only: never linked into embedded builds or the apps.
 		.target(
 			name: "EmulatorTesting",
 			dependencies: [
