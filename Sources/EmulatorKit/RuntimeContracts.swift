@@ -40,9 +40,11 @@ extension MachineStepResult: Sendable {
 
 }
 
+#if !hasFeature(Embedded)
 extension MachineStepResult: Codable {
 
 }
+#endif
 
 /// A machine that can be advanced using deterministic cycle budgets.
 public protocol ClockedMachine {
@@ -85,9 +87,11 @@ extension FrameBuffer: Sendable {
 
 }
 
+#if !hasFeature(Embedded)
 extension FrameBuffer: Codable where Pixel: Codable {
 
 }
+#endif
 
 /// A raw audio buffer produced by an emulated machine.
 public struct AudioBuffer<Sample: Sendable> {
@@ -119,9 +123,11 @@ extension AudioBuffer: Sendable {
 
 }
 
+#if !hasFeature(Embedded)
 extension AudioBuffer: Codable where Sample: Codable {
 
 }
+#endif
 
 /// A machine that can capture and restore state snapshots.
 public protocol SnapshotCodableMachine {

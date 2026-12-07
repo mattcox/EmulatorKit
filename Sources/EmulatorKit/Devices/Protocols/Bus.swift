@@ -8,7 +8,7 @@
 
 /// A type that allows reading and writing values to some external source.
 ///
-public protocol Bus: Device {
+public protocol Bus: Resettable {
 /// The type for specifying the address of the operation.
 ///
 	associatedtype Address: ExpressibleByIntegerLiteral

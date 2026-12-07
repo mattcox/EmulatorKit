@@ -18,6 +18,12 @@ let package = Package(
 				"EmulatorKit"
 			]
 		),
+		.library(
+			name: "EmulatorTesting",
+			targets: [
+				"EmulatorTesting"
+			]
+		),
 	],
 	dependencies: [
 		.package(
@@ -32,10 +38,19 @@ let package = Package(
 				"Pack"
 			]
 		),
+		// Helpers for scripted, deterministic test and benchmark runs of any
+		// machine. Desktop only: never linked into firmware or the apps.
+		.target(
+			name: "EmulatorTesting",
+			dependencies: [
+				"EmulatorKit"
+			]
+		),
 		.testTarget(
 			name: "EmulatorKitTests",
 			dependencies: [
-				"EmulatorKit"
+				"EmulatorKit",
+				"EmulatorTesting"
 			]
 		),
 	],

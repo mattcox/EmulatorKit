@@ -6,8 +6,9 @@
 //  Copyright © 2024 Matt Cox. All rights reserved.
 //
 
-import Foundation
+#if canImport(Pack)
 import Pack
+#endif
 
 /// A type that allows easy manipulation and access of bits in a generic
 /// type.
@@ -68,6 +69,8 @@ extension BitSet {
 	}
 }
 
+#if !hasFeature(Embedded)
+// Codable is desktop only: Embedded Swift doesn't have it.
 extension BitSet: Decodable where T: Decodable {
 	@inlinable
 	public init(from decoder: Decoder) throws {
@@ -82,6 +85,7 @@ extension BitSet: Encodable where T: Encodable {
 		try container.encode(self.value)
 	}
 }
+#endif
 
 extension BitSet: Equatable {
 	@inlinable
@@ -299,12 +303,6 @@ extension BitSet: FixedWidthInteger {
 	}
 }
 
-extension BitSet: Packable where T: Packable {
-	@inlinable
-	public func pack(to packer: inout Pack.Packer) throws {
-		try packer.pack(self.value)
-	}
-}
 
 extension BitSet: RawRepresentable {
 	@inlinable
@@ -394,9 +392,20 @@ extension BitSet: SetAlgebra {
 	}
 }
 
+#if canImport(Pack)
+// Pack serialisation is desktop only: Pack needs Foundation, which Embedded
+// Swift builds don't have.
+extension BitSet: Packable where T: Packable {
+	@inlinable
+	public func pack(to packer: inout Pack.Packer) throws {
+		try packer.pack(self.value)
+	}
+}
+
 extension BitSet: Unpackable where T: Unpackable {
 	@inlinable
 	public init(from unpacker: inout Pack.Unpacker) throws {
 		self.value = try unpacker.unpack(T.self)
 	}
 }
+#endif
