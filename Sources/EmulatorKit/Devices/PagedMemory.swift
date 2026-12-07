@@ -1,0 +1,176 @@
+//
+//  PagedMemory.swift
+//  EmulatorKit
+//
+//  Copyright © 2026 Matt Cox. All rights reserved.
+//
+
+/// RAM and ROM split into fixed-size pages, any of which can be mapped into
+/// the slots of a CPU's 64 KiB address space.
+///
+/// This is how most 8-bit machines bank switch: the Spectrum 128K maps 16 KiB
+/// pages into four slots, the Amstrad CPC and MSX do the same with their own
+/// rules, and an 8 KiB page size suits others. The machine decides which
+/// page goes where; this type only does the lookup, which is the hot path of
+/// every memory access, so a read is one table lookup and one array index.
+///
+/// A slot can be mapped read-only (ROM): writes to it are discarded. A slot
+/// can also be left unmapped: it reads as `0xFF`, what a data bus with
+/// nothing driving it usually reads, and writes are discarded.
+public struct PagedMemory: Sendable {
+	/// The size of each page in bytes, a power of two.
+	public let pageSize: Int
+
+	/// The number of pages, not counting the two internal ones below.
+	public let pageCount: Int
+
+	/// Every page, one after another, followed by two internal pages: one
+	/// of `0xFF` that unmapped slots read, and one that discarded writes go
+	/// to.
+	@usableFromInline
+	var storage: [UInt8]
+
+	/// For each slot, where the page mapped there starts in `storage`, for
+	/// reads and for writes. They differ for read-only and unmapped slots.
+	@usableFromInline
+	var readOffsets: [Int]
+
+	@usableFromInline
+	var writeOffsets: [Int]
+
+	/// The page mapped into each slot, or `nil` when unmapped.
+	public private(set) var mappedPages: [Int?]
+
+	/// How far to shift an address right to get its slot.
+	@usableFromInline
+	let slotShift: UInt16
+
+	/// The bits of an address that give the offset within a page.
+	@usableFromInline
+	let offsetMask: UInt16
+
+	/// Creates memory with every page cleared to zero and every slot unmapped.
+	///
+	/// - Parameters:
+	///   - pageSize: The size of a page, a power of two from 256 bytes to 64 KiB.
+	///   - pageCount: The number of pages, for RAM and ROM together.
+	public init(pageSize: Int, pageCount: Int) {
+		precondition(pageSize >= 256 && pageSize <= 65_536 && pageSize & (pageSize - 1) == 0, "The page size must be a power of two from 256 bytes to 64 KiB")
+		precondition(pageCount > 0, "There must be at least one page")
+		self.pageSize = pageSize
+		self.pageCount = pageCount
+		self.slotShift = UInt16(pageSize.trailingZeroBitCount)
+		self.offsetMask = UInt16(truncatingIfNeeded: pageSize - 1)
+
+		storage = Array(repeating: 0, count: (pageCount + 2) * pageSize)
+		let unmapped = pageCount * pageSize
+		for index in unmapped..<(unmapped + pageSize) {
+			storage[index] = 0xFF
+		}
+
+		let slotCount = 65_536 / pageSize
+		readOffsets = Array(repeating: unmapped, count: slotCount)
+		writeOffsets = Array(repeating: unmapped + pageSize, count: slotCount)
+		mappedPages = Array(repeating: nil, count: slotCount)
+	}
+
+	/// The number of slots in the address space: 65,536 divided by the page size.
+	public var slotCount: Int {
+		readOffsets.count
+	}
+
+	// MARK: - Mapping
+
+	/// Maps `page` into `slot`. A read-only slot ignores writes, as ROM does.
+	public mutating func map(page: Int, toSlot slot: Int, readOnly: Bool = false) {
+		precondition((0..<pageCount).contains(page), "Page \(page) is out of range")
+		let offset = page * pageSize
+		readOffsets[slot] = offset
+		writeOffsets[slot] = readOnly ? discardOffset : offset
+		mappedPages[slot] = page
+	}
+
+	/// Leaves `slot` with nothing in it: it reads as `0xFF` and ignores writes.
+	public mutating func unmap(slot: Int) {
+		readOffsets[slot] = unmappedOffset
+		writeOffsets[slot] = discardOffset
+		mappedPages[slot] = nil
+	}
+
+	private var unmappedOffset: Int {
+		pageCount * pageSize
+	}
+
+	private var discardOffset: Int {
+		(pageCount + 1) * pageSize
+	}
+
+	// MARK: - CPU access
+
+	/// Reads a byte through the current mapping.
+	@inlinable
+	@inline(__always)
+	public func read(_ address: UInt16) -> UInt8 {
+		storage[readOffsets[Int(address &>> slotShift)] &+ Int(address & offsetMask)]
+	}
+
+	/// Writes a byte through the current mapping. Writes to read-only and
+	/// unmapped slots are discarded.
+	@inlinable
+	@inline(__always)
+	public mutating func write(_ address: UInt16, _ value: UInt8) {
+		storage[writeOffsets[Int(address &>> slotShift)] &+ Int(address & offsetMask)] = value
+	}
+
+	// MARK: - Direct page access
+
+	// For what the CPU doesn't see through the mapping: video hardware
+	// reading a page that isn't mapped, loading ROMs, and snapshots.
+
+	/// Reads a byte from a page, whether or not it is mapped.
+	@inlinable
+	public func read(page: Int, offset: Int) -> UInt8 {
+		storage[page * pageSize + offset]
+	}
+
+	/// Writes a byte to a page, whether or not it is mapped or read-only.
+	public mutating func write(page: Int, offset: Int, _ value: UInt8) {
+		storage[page * pageSize + offset] = value
+	}
+
+	/// A page's bytes.
+	public func bytes(ofPage page: Int) -> ArraySlice<UInt8> {
+		precondition((0..<pageCount).contains(page), "Page \(page) is out of range")
+		let start = page * pageSize
+		return storage[start..<(start + pageSize)]
+	}
+
+	/// Replaces the start of a page with `bytes`, which must fit in it.
+	public mutating func load<Bytes: Collection>(_ bytes: Bytes, intoPage page: Int) where Bytes.Element == UInt8 {
+		precondition((0..<pageCount).contains(page), "Page \(page) is out of range")
+		precondition(bytes.count <= pageSize, "\(bytes.count) bytes don't fit in a page of \(pageSize)")
+		var index = page * pageSize
+		for byte in bytes {
+			storage[index] = byte
+			index += 1
+		}
+	}
+
+	/// Copies `count` bytes of a page, starting at `offset`, into the start
+	/// of `buffer`, which must be at least that big.
+	public func copy(page: Int, offset: Int, count: Int, into buffer: inout [UInt8]) {
+		let start = page * pageSize + offset
+		precondition(offset >= 0 && offset + count <= pageSize && count <= buffer.count, "The copy doesn't fit")
+		for index in 0..<count {
+			buffer[index] = storage[start + index]
+		}
+	}
+
+	/// Clears pages to zero, such as the RAM at power-on.
+	public mutating func clear(pages: Range<Int>) {
+		precondition(pages.lowerBound >= 0 && pages.upperBound <= pageCount, "Pages \(pages) are out of range")
+		for index in (pages.lowerBound * pageSize)..<(pages.upperBound * pageSize) {
+			storage[index] = 0
+		}
+	}
+}
