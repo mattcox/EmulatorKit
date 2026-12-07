@@ -145,6 +145,16 @@ public struct PagedMemory: Sendable {
 		return storage[start..<(start + pageSize)]
 	}
 
+	/// Calls `body` with a page's bytes, without copying them. For hardware
+	/// that reads a lot of a page at once, such as video.
+	@inlinable
+	public func withBytes<Result>(ofPage page: Int, _ body: (UnsafeBufferPointer<UInt8>) -> Result) -> Result {
+		precondition((0..<pageCount).contains(page), "Page \(page) is out of range")
+		return storage.withUnsafeBufferPointer { all in
+			body(UnsafeBufferPointer(rebasing: all[(page * pageSize)..<((page + 1) * pageSize)]))
+		}
+	}
+
 	/// Replaces the start of a page with `bytes`, which must fit in it.
 	public mutating func load<Bytes: Collection>(_ bytes: Bytes, intoPage page: Int) where Bytes.Element == UInt8 {
 		precondition((0..<pageCount).contains(page), "Page \(page) is out of range")

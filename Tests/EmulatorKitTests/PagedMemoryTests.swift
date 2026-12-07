@@ -97,3 +97,24 @@ struct RateConverterTests {
 		#expect(budget.debt == 0)
 	}
 }
+
+@Suite("IndexedFrame")
+struct IndexedFrameTests {
+	@Test("A page's bytes can be read in place")
+	func pageBytes() {
+		var memory = PagedMemory(pageSize: 1_024, pageCount: 2)
+		memory.write(page: 1, offset: 5, 0x77)
+		let (count, byte) = memory.withBytes(ofPage: 1) { ($0.count, $0[5]) }
+		#expect(count == 1_024 && byte == 0x77)
+	}
+
+	@Test("Indices become palette colours")
+	func conversion() {
+		var frame = IndexedFrame(width: 2, height: 2, filledWith: 1)
+		frame.pixels[3] = 0
+		frame.timestampCycles = 99
+		let colours = frame.converted(using: [UInt32(0xFF00_0000), 0xFFFF_FFFF])
+		#expect(colours.pixels == [0xFFFF_FFFF, 0xFFFF_FFFF, 0xFFFF_FFFF, 0xFF00_0000])
+		#expect(colours.width == 2 && colours.timestampCycles == 99)
+	}
+}
