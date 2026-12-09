@@ -3,7 +3,7 @@
 //  EmulatorKit
 //
 //  Created by Matt Cox on 08/06/2024.
-//  Copyright © 2024 Matt Cox. All rights reserved.
+//  Copyright © 2026 Matt Cox. All rights reserved.
 //
 
 #if canImport(Pack)
@@ -44,6 +44,8 @@ public struct BitSet<T: FixedWidthInteger & ExpressibleByIntegerLiteral> {
 /// - Parameters:
 ///   - index: The index of the bit to access.
 ///
+/// - Returns: Whether the bit is set.
+///
 	@inlinable
 	public subscript(index: Int) -> Bool {
 		get {
@@ -71,6 +73,7 @@ extension BitSet {
 
 #if !hasFeature(Embedded)
 // Codable is desktop only: Embedded Swift doesn't have it.
+//
 extension BitSet: Decodable where T: Decodable {
 	@inlinable
 	public init(from decoder: Decoder) throws {
@@ -395,6 +398,7 @@ extension BitSet: SetAlgebra {
 #if canImport(Pack)
 // Pack serialisation is desktop only: Pack needs Foundation, which Embedded
 // Swift builds don't have.
+//
 extension BitSet: Packable where T: Packable {
 	@inlinable
 	public func pack(to packer: inout Pack.Packer) throws {

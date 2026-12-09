@@ -2,7 +2,8 @@
 //  RuntimeContractsTests.swift
 //  EmulatorKitTests
 //
-//  Created by Codex on 2026-03-30.
+//  Created by Matt Cox on 31/03/2026.
+//  Copyright © 2026 Matt Cox. All rights reserved.
 //
 
 import EmulatorKit
@@ -10,8 +11,16 @@ import Testing
 
 @Suite("Runtime Contracts")
 struct RuntimeContractsTests {
+// A machine that runs at most `perStepLimit` T-states a step, and reports
+// an interrupt every 32 and a frame every 96.
+//
 	private struct FakeMachine: ClockedMachine {
+/// The most T-states a step runs.
+///
 		let perStepLimit: Int
+
+/// T-states run so far.
+///
 		var totalCycles: Int = 0
 
 		mutating func step(cycleBudget: Int) throws -> MachineStepResult {

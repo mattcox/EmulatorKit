@@ -3,7 +3,7 @@
 //  EmulatorKit
 //
 //  Created by Matt Cox on 29/06/2024.
-//  Copyright © 2024 Matt Cox. All rights reserved.
+//  Copyright © 2026 Matt Cox. All rights reserved.
 //
 
 /// A type that can be disassembled into some output.
