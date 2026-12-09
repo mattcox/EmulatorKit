@@ -28,6 +28,16 @@ public struct RateConverter: Sendable, Equatable {
 ///
 	public var remainder: Int
 
+// The whole source ticks in every interval. With `fraction`, an interval
+// needs no division, which some processors have no instruction for.
+//
+	private let wholeTicks: Int
+
+// The source ticks over the whole ones in every interval, in units of
+// 1/`targetRate`.
+//
+	private let fraction: Int
+
 /// Initialize a new converter with nothing carried over.
 ///
 /// - Parameters:
@@ -39,6 +49,8 @@ public struct RateConverter: Sendable, Equatable {
 		self.sourceRate = sourceRate
 		self.targetRate = targetRate
 		self.remainder = 0
+		wholeTicks = sourceRate / targetRate
+		fraction = sourceRate % targetRate
 	}
 
 /// The number of source ticks until the next target tick.
@@ -46,9 +58,12 @@ public struct RateConverter: Sendable, Equatable {
 /// - Returns: The source ticks to the next target tick.
 ///
 	public mutating func nextInterval() -> Int {
-		remainder += sourceRate
-		let interval = remainder / targetRate
-		remainder -= interval * targetRate
+		remainder += fraction
+		var interval = wholeTicks
+		while remainder >= targetRate {
+			remainder -= targetRate
+			interval += 1
+		}
 		return interval
 	}
 }

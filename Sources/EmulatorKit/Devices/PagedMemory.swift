@@ -137,7 +137,37 @@ public struct PagedMemory: Sendable {
 	@inlinable
 	@inline(__always)
 	public func read(_ address: UInt16) -> UInt8 {
-		storage[readOffsets[Int(address &>> slotShift)] &+ Int(address & offsetMask)]
+		read(address, slotShift: slotShift)
+	}
+
+/// Reads a byte through the current mapping, for a caller that knows the
+/// page size when it is compiled. Passing it as a constant saves working
+/// out the slot and offset from the stored page size, on the hot path.
+///
+/// - Parameters:
+///   - address: The CPU address.
+///   - slotShift: How far to shift an address right to get its slot: the
+///     page size's power of two. Must match the page size the memory was
+///     created with.
+///
+/// - Returns: The byte.
+///
+	@inlinable
+	@inline(__always)
+	public func read(_ address: UInt16, slotShift: UInt16) -> UInt8 {
+		assert(slotShift == self.slotShift, "slotShift doesn't match the page size")
+		let offsetMask: UInt16 = (1 << slotShift) &- 1
+
+		// Unchecked (in release builds): the slot comes from the address's
+		// top bits, so is always in range, and every slot's offset starts
+		// a whole page in `storage`, which the rest of the address stays
+		// within. On a microcontroller the checks cost more than the read.
+		//
+		return readOffsets.withUnsafeBufferPointer { offsets in
+			storage.withUnsafeBufferPointer { bytes in
+				bytes[offsets[Int(address &>> slotShift)] &+ Int(address & offsetMask)]
+			}
+		}
 	}
 
 /// Writes a byte through the current mapping. Writes to read-only and
@@ -150,7 +180,32 @@ public struct PagedMemory: Sendable {
 	@inlinable
 	@inline(__always)
 	public mutating func write(_ address: UInt16, _ value: UInt8) {
-		storage[writeOffsets[Int(address &>> slotShift)] &+ Int(address & offsetMask)] = value
+		write(address, value, slotShift: slotShift)
+	}
+
+/// Writes a byte through the current mapping, for a caller that knows the
+/// page size when it is compiled, as ``read(_:slotShift:)`` reads.
+///
+/// - Parameters:
+///   - address: The CPU address.
+///   - value: The byte to write.
+///   - slotShift: The page size's power of two. Must match the page size
+///     the memory was created with.
+///
+	@inlinable
+	@inline(__always)
+	public mutating func write(_ address: UInt16, _ value: UInt8, slotShift: UInt16) {
+		assert(slotShift == self.slotShift, "slotShift doesn't match the page size")
+		let offsetMask: UInt16 = (1 << slotShift) &- 1
+
+		// Unchecked, as in read(_:slotShift:).
+		//
+		let offset = writeOffsets.withUnsafeBufferPointer { offsets in
+			offsets[Int(address &>> slotShift)] &+ Int(address & offsetMask)
+		}
+		storage.withUnsafeMutableBufferPointer { bytes in
+			bytes[offset] = value
+		}
 	}
 
 // For what the CPU doesn't see through the mapping: video hardware
@@ -206,8 +261,11 @@ public struct PagedMemory: Sendable {
 	@inlinable
 	public func withBytes<Result>(ofPage page: Int, _ body: (UnsafeBufferPointer<UInt8>) -> Result) -> Result {
 		precondition((0..<pageCount).contains(page), "Page \(page) is out of range")
+		// Wrapping arithmetic: the page is in range, so neither end can
+		// overflow, and overflow checks are a library call on some cores.
+		//
 		return storage.withUnsafeBufferPointer { all in
-			body(UnsafeBufferPointer(rebasing: all[(page * pageSize)..<((page + 1) * pageSize)]))
+			body(UnsafeBufferPointer(rebasing: all[(page &* pageSize)..<((page &+ 1) &* pageSize)]))
 		}
 	}
 
