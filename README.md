@@ -66,6 +66,10 @@ var audio = RateConverter(sourceRate: 3_500_000, targetRate: 44_100)
 let cycles = audio.nextInterval()  // 79 or 80, adding up exactly
 ```
 
+## Documentation
+
+The documentation is at [mattcox.github.io/EmulatorKit](https://mattcox.github.io/EmulatorKit/).
+
 ## Installation
 
 EmulatorKit is distributed using the [Swift Package Manager](https://swift.org/package-manager). To install it within another Swift package, add it as a dependency within your `Package.swift` manifest:
