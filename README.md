@@ -72,11 +72,11 @@ EmulatorKit is distributed using the [Swift Package Manager](https://swift.org/p
 
 ```swift
 let package = Package(
-	// . . .
-	dependencies: [
-		.package(url: "https://github.com/mattcox/EmulatorKit.git", branch: "main")
-	],
-	// . . .
+    // . . .
+    dependencies: [
+        .package(url: "https://github.com/mattcox/EmulatorKit.git", branch: "main")
+    ],
+    // . . .
 )
 ```
 
