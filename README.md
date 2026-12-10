@@ -78,7 +78,7 @@ EmulatorKit is distributed using the [Swift Package Manager](https://swift.org/p
 let package = Package(
     // . . .
     dependencies: [
-        .package(url: "https://github.com/mattcox/EmulatorKit.git", branch: "main")
+        .package(url: "https://github.com/mattcox/EmulatorKit.git", from: "0.1.0")
     ],
     // . . .
 )
